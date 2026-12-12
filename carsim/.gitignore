@@ -1,0 +1,2 @@
+# 排除carsim输出的大文件
+output_data/

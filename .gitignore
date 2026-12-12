@@ -1,0 +1,37 @@
+# 环境
+.venv/
+venv/
+env/
+.idea/
+.vscode/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# obsidian
+车辆学习笔记/.obsidian/
+
+# 坚果云同步冲突文件
+*冲突*
+*.conflict*
+*副本*
+
+# matlab和simulink
+slprj/
+*.slx.r*
+*.autosave
+*.asv
+codegen/
+*.mex*
+
+# 系统与临时文件
+Thumbs.db
+desktop.ini
+.DS_Store
+~$*
+*.tmp
+
+# 注意不要将AGENT.md列入，因为这是双系统之间ai的辅助文件
