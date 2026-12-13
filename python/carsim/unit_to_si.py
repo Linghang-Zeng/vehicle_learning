@@ -24,10 +24,10 @@ import numpy as np
 # 路径，本文件在python/carsim/中，csv文件在data/中
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
-ISO = ROOT / "data" / "iso"
+SI = ROOT / "data" / "iso"
 TARGET = "20261212_dlc120.csv"
 RAW_DATA = RAW / TARGET
-ISO_DATA = ISO / TARGET
+SI_DATA = SI / TARGET
 
 # 参数顺序列表
 COLUMNS = ['t', 'X', 'Y', 'psi', 'vx', 'vy', 'r', 'ax', 'ay', 'delta', 'beta']
@@ -54,27 +54,27 @@ def main() -> None:
     print(sel.shape, '\n', sel.columns)
 
     # 单位换算
-    iso = {}  # 最终iso表
+    si = {}  # 最终iso表
     print('单位换算' + '-'*50)
     for channel in sel.columns.tolist():
-        iso[CHANNEL_MAP[channel][0]] = sel[channel] * CHANNEL_MAP[channel][1]
+        si[CHANNEL_MAP[channel][0]] = sel[channel] * CHANNEL_MAP[channel][1]
 
     # 将iso转换为DataFrame
-    iso_dataframe = pd.DataFrame(iso)[COLUMNS]
+    si_dataframe = pd.DataFrame(si)[COLUMNS]
 
     # 检查数据
-    print(f"vx_mean = {iso_dataframe['vx'].mean()} m/s\n"
-          f"vy_mean = {iso_dataframe['vy'].mean()} m/s\n"
-          f"|ax|_max = {iso_dataframe['ax'].abs().max()} m/s^2\n"
-          f"|ay|_max = {iso_dataframe['ay'].abs().max()} m/s^2\n"
-          f"|r|_max = {iso_dataframe['r'].abs().max()} rad/s\n"
-          f"psi_range = [{iso_dataframe['psi'].min():.4f}, {iso_dataframe['psi'].max():.4f}] rad\n")
+    print(f"vx_mean = {si_dataframe['vx'].mean()} m/s\n"
+          f"vy_mean = {si_dataframe['vy'].mean()} m/s\n"
+          f"|ax|_max = {si_dataframe['ax'].abs().max()} m/s^2\n"
+          f"|ay|_max = {si_dataframe['ay'].abs().max()} m/s^2\n"
+          f"|r|_max = {si_dataframe['r'].abs().max()} rad/s\n"
+          f"psi_range = [{si_dataframe['psi'].min():.4f}, {si_dataframe['psi'].max():.4f}] rad\n")
 
     # 检查父目录是否存在，不存在就一起建立
-    ISO.mkdir(parents=True, exist_ok=True)
+    SI.mkdir(parents=True, exist_ok=True)
 
     # 写csv
-    iso_dataframe.to_csv(ISO_DATA, index=False, float_format='%.6g')
+    si_dataframe.to_csv(SI_DATA, index=False, float_format='%.6g')
     print('CSV文件已建立')
 
 
