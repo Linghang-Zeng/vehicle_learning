@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 # ---------- 路径：以本脚本所在位置为基准，不依赖"当前文件夹" ----------
-ROOT = Path(__file__).resolve().parents[1]  # → 车辆学习/
+ROOT = Path(__file__).resolve().parents[2]  # visualize/ -> python/ -> 车辆学习/
 CSV_PATH = ROOT / "data" / "20261212_dlc120.csv"
 FIG_DIR = Path(__file__).resolve().parent / "figures"
 FIG_DIR.mkdir(exist_ok=True)

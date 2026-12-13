@@ -1,6 +1,6 @@
 # AGENTS.md —— 车辆运动控制学习项目 · 协作规则
 
-**版本**：v1.9　**生效**：2026-12-12　**适用范围**：本工作区（`车辆学习/`）全部任务
+**版本**：v2.0　**生效**：2026-12-12　**适用范围**：本工作区（`车辆学习/`）全部任务
 **性质**：AI 执行者的前置规则。**任何与本项目相关的任务开始前，必须先完成 §2 启动协议。**
 **修订**：每次修改递增版本号并在 §12 记一行；重大改动需用户明确同意。
 
@@ -166,7 +166,7 @@
 | **MATLAB / Simulink 程序** | **`matlab/`**（按模块分：`01_模型/` `02_控制/` `03_验证/` `04_Simulink/` `dep/`） | `matlab/02_控制/lqr_lateral.m`、`matlab/04_Simulink/dlc_closedloop.slx` |
 | **CarSim 工程与原始导出** | **`carsim/`**：`projects/`（工程/数据集）、`scripts/`（待定）、**`outputs/` 已被嵌套 `.gitignore` 忽略**（原始导出中转站） | `carsim/outputs/LastRun.csv` |
 | **归档数据集**（用于对比的基准数据） | **`data/`**（工作区根，追踪进 git；只放少而精的关键数据集，批量原始输出不要放这里） | `data/20261212_dlc120.csv` |
-| **Python 程序** | **`python/`**（S1 起启用，内部结构届时再定） | `python/src/dynamic_bicycle.py` |
+| **Python 程序** | **`python/`**，按职责层分：**`carsim/`**（数据接入：读 CSV、单位换算、通道映射）、**`visualize/`**（可视化：绘图，不关心数据来源）；领域模块（如 `lateral/`、`longitudinal/`）后续按需新建 | `python/carsim/unit_to_iso.py`、`python/visualize/plot_carsim.py` |
 | **一次性 / 辅助脚本** | 随对应语言目录 | `matlab/03_验证/batch_run.m` |
 | **共用仿真数据**：CSV / parquet / mat | **`data/`**（工作区根，Python 与 MATLAB 共用同一份） | `data/20270115_dlc72.csv` |
 | **图 / 动图 / 视频** | 生成脚本同目录的 `figures/`，或 `06_作品集/` | `fig_lateral_dlc_72kmh.png` |
@@ -246,6 +246,7 @@
 | v1.7 | 2026-12-12 | **git 操作归用户**：AI 只给命令与说明，不代跑、不代建 `.git`；只读检查需先征得同意（§5 第 11 条）。§3 事实基线新增「版本管理」（仓库根=工作区根、GitHub 私有、必须忽略 `.venv`/`.idea`/`.obsidian`）与「Python 环境」（项目统一用 `.venv`，Anaconda base 停用）两行 |
 | v1.8 | 2026-12-12 | §3 新增「终端编码」行：PyCharm 内置终端经 `PowerShell_profile.ps1` 固定 UTF-8；并记录"PyCharm 会重建 PowerShell 命令行、丢弃 Shell path 的 `-Command`"这一关键事实（排查 4 轮才定位） |
 | v1.9 | 2026-12-12 | 用户新增 `README.md` 与 `carsim/`（projects/outputs/scripts，嵌套 `.gitignore` 忽略 outputs）。§3 目录布局改写；§9.2 新增「CarSim 工程与原始导出 → `carsim/`」「归档数据集 → `data/`」两行，明确 **data/ 必须进 git**（唯一副本）、**carsim/outputs/ 不追踪**的分工 |
+| v2.0 | 2026-12-12 | **`python/` 内部结构定案**（用户确定）：`carsim/` = 数据接入层，`visualize/` = 可视化层；§9.2 Python 行改写。归属口诀："跨领域共享的放上层，单一领域用的放自己目录"。同时记录待解问题：领域模块跨目录 `import` 的方案（S1 前定） |
 
 ---
 
