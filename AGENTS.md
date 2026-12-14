@@ -1,6 +1,6 @@
 # AGENTS.md —— 车辆运动控制学习项目 · 协作规则
 
-**版本**：v2.0　**生效**：2026-12-12　**适用范围**：本工作区（`车辆学习/`）全部任务
+**版本**：v2.2　**生效**：2026-12-13　**适用范围**：本工作区（`车辆学习/`）全部任务
 **性质**：AI 执行者的前置规则。**任何与本项目相关的任务开始前，必须先完成 §2 启动协议。**
 **修订**：每次修改递增版本号并在 §12 记一行；重大改动需用户明确同意。
 
@@ -45,7 +45,7 @@
 | 项 | 事实 | 备注 |
 |---|---|---|
 | 工作区 | `C:\Users\zzw\Desktop\DirAndFile\车辆学习` | 目标布局：`车辆学习笔记/`（vault，仅笔记）＋ `matlab/` ＋ `python/` ＋ `data/` |
-| 目录布局 | 根目录：`AGENTS.md`、`README.md`、`.gitignore`、`.gitattributes`、`.venv/`、`.idea/`、`data/`、`matlab/`、`python/`、**`carsim/`**、`车辆学习笔记/`。`matlab/` 骨架 6 空子目录（`startup.m` 暂不建）；`python/` 有 `plot_carsim.py`+`figures/`；**`carsim/`** 含 `projects/` `outputs/` `scripts/`，并有嵌套 `.gitignore` 忽略 `outputs/`（**三子目录用途待用户确认**） | 见 §9.2 |
+| 目录布局 | 根：`AGENTS.md`、`README.md`、`.gitignore`、`.gitattributes`、`.venv/`、`.idea/`、`data/`、`matlab/`、`python/`、`carsim/`、`车辆学习笔记/`。**`data/`** 分 `raw/`（原始 691 列）与 `si/`（11 列 SI，同名文件）。**`python/`** 分 `carsim/`（`unit_to_si.py` + README）、`visualize/`（`plot_carsim.py` + `figures/` + README）、`requirements.txt`。**`carsim/`** 有 `projects/`、`output_data/`（嵌套 `.gitignore` 忽略）、README。`matlab/` 为 6 空子目录骨架（`startup.m` 暂不建） | 见 §9.2 |
 | 笔记库 | `车辆学习笔记/` 是一个 **Obsidian vault**（含 `.obsidian/`） | 新笔记用 Markdown；**不要**把二进制/大数据丢进 vault；`.obsidian/` 禁止改动 |
 | 文档目录 | `车辆学习笔记/ai制定的方案/` | **AI 生成的学习指导文档统一放此处**（见 §9.2） |
 | MATLAB | **R2024b**，`D:\matlab2024b`（非默认路径） | 含 Control / Optimization / **MPC** / Robust / SystemID / **Vehicle Dynamics Blockset** / **ROS Toolbox** / Automated Driving / Simulink 3D Animation |
@@ -54,7 +54,7 @@
 | 系统 | **双系统**：Windows（MATLAB/Simulink/CarSim）｜Linux（仅 ROS2，**空间只剩几十 GB**） | 跨系统任务必须说明数据怎么传 |
 | GPU | RTX 3060 | 但 CARLA/Unreal 已列入放弃清单 |
 | CarSim 状态 | 已安装，**尚未真正上手**（计划 T0.2 才入门） | |
-| 先修基础 | 线代/微分方程/汽车理论**仅记得概念**；**MATLAB 零基础**（无使用经验） | 讲解必须补直觉，不能假设会推导；MATLAB 用法需同步教（§5 第 7 条） |
+| 先修基础 | 线代/微分方程/汽车理论**仅记得概念**；**MATLAB 零基础**；**车辆运动与动力学零基础**（2026-12-13 用户明确说明） | 讲解必须补直觉，不能假设会推导；**每个车辆术语首次出现必须先给"它描述什么物理画面"再给符号**；MATLAB 用法需同步教（§5 第 7 条） |
 | 版本管理 | **git 2.45.1**（Windows）；仓库根 = 工作区根 `车辆学习/`；目标为 **GitHub 私有仓库**；**git 命令由用户自己执行**（§5 第 11 条） | 必须忽略：`.venv/`（203 MB / 7964 文件）、`.idea/`、`车辆学习笔记/.obsidian/`（4.29 MB） |
 | Python 环境 | 项目用 **venv**：`车辆学习\.venv`（Python 3.12.4，基于 `E:\python3.12.4`）；已装 pandas / numpy / matplotlib | **Anaconda base(3.13.9) 不再用于本项目**；`requirements.txt` 在 `python/requirements.txt` |
 | 终端编码 | PyCharm 内置终端 = **PowerShell 5.1**；已通过 `Microsoft.PowerShell_profile.ps1` 固定 **UTF-8**（`chcp 65001`） | PyCharm **会重建 PowerShell 命令行并丢弃 Shell path 里的 `-Command`**，故只能用 profile；见 `ai制定的方案/Windows终端编码_梳理.md` |
@@ -98,6 +98,14 @@
 
 10. **报错处理顺序**：先按第 4 条问三个诊断问题 → 再给提示（指向具体行/概念）→ 用户仍卡住才给答案，并说明"这是最后一次直接给"。
 11. **Git 操作由用户执行（v1.7 新增）**：`git init / add / commit / push / remote` 等命令**由用户自己敲**，AI 只提供命令与说明，**不得代为运行**，也不得代建 `.git`。需要检查仓库状态时，先征得用户同意，再以**只读**方式运行 `git status` / `git log` / `git diff`。
+12. **术语使用标准（v2.2 新增，用户明确要求）**：
+
+   - 涉及车辆动力学 / 运动学时**必须使用标准专业术语**，不得为通俗而回避术语（用户是车辆工程本科生，需要能直接读教材与论文）。
+   - **术语首次出现给「四件套」**：① 一句话物理画面 → ② 中文术语 → ③ 英文全称/缩写 → ④ 符号。
+   - 四件套给过之后，**一律直呼术语**，不再重复解释；用户追问时再补。
+   - 每个模型或假设必须同时交代：**适用条件** 与 **失效场景**（避免"会算但不知道为什么不能这么算"）。
+   - 术语要尽量**对应到用户已有的数据列**（`data/si/*.csv` 的 11 列），让抽象概念有实证锚点。
+   - 符号冲突时（如教材中 `v` 既表车速又表车身侧向速度）必须显式说明"本文用哪个约定"。
 
 ---
 
@@ -247,6 +255,8 @@
 | v1.8 | 2026-12-12 | §3 新增「终端编码」行：PyCharm 内置终端经 `PowerShell_profile.ps1` 固定 UTF-8；并记录"PyCharm 会重建 PowerShell 命令行、丢弃 Shell path 的 `-Command`"这一关键事实（排查 4 轮才定位） |
 | v1.9 | 2026-12-12 | 用户新增 `README.md` 与 `carsim/`（projects/outputs/scripts，嵌套 `.gitignore` 忽略 outputs）。§3 目录布局改写；§9.2 新增「CarSim 工程与原始导出 → `carsim/`」「归档数据集 → `data/`」两行，明确 **data/ 必须进 git**（唯一副本）、**carsim/outputs/ 不追踪**的分工 |
 | v2.0 | 2026-12-12 | **`python/` 内部结构定案**（用户确定）：`carsim/` = 数据接入层，`visualize/` = 可视化层；§9.2 Python 行改写。归属口诀："跨领域共享的放上层，单一领域用的放自己目录"。同时记录待解问题：领域模块跨目录 `import` 的方案（S1 前定） |
+| v2.1 | 2026-12-13 | 用户说明**车辆运动与动力学零基础**。§3 先修基础行补记；并加硬约束：每个车辆术语首次出现必须先给"物理画面"再给符号。同轮同步 §3 目录布局（`data/raw`+`data/si`、`python/carsim`+`visualize`、`carsim/output_data`） |
+| v2.2 | 2026-12-13 | 用户要求**讲解时使用专业术语**。§5 新增第 12 条「术语使用标准」：首次出现给"物理画面+中文术语+英文+符号"四件套，之后直呼术语；每个模型必须交代适用条件与失效场景；术语须对应到 `data/si/*.csv` 的实际列名 |
 
 ---
 
