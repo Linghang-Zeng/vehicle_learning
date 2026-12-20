@@ -1,6 +1,8 @@
 """
 将carsim获取的原始csv数据单位转化为国际标准单位
 
+每次转换记得输入对应的文件名 TARGET
+
 现阶段仅作11个物理量的单位转换
 iso名    源参数名    原单位到iso     物理含义
 t       Time        s               时间
@@ -24,8 +26,8 @@ import numpy as np
 # 路径，本文件在python/carsim/中，csv文件在data/中
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data" / "raw"
-SI = ROOT / "data" / "iso"
-TARGET = "20261212_dlc120.csv"
+SI = ROOT / "data" / "si"
+TARGET = "circleSteer_15kmh_30deg.csv"
 RAW_DATA = RAW / TARGET
 SI_DATA = SI / TARGET
 
