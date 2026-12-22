@@ -1,6 +1,7 @@
-"""
-用一个已知的理论圆轨迹验证运动学自行车模型
+"""用一个已知的理论圆轨迹验证运动学自行车模型
 
+对比轨迹
+坐标系是地图坐标系
 本文件中可复用的部分
     step()函数：自行车模型。由当前状态得到一个步长后的状态
     run()函数：step 的循环使用。由给定初始状态得到 N 步后的状态
@@ -19,9 +20,9 @@
 5. 车身及悬架系统是刚性的
 
 计算式
-vx=v*cos(psi)  # 沿x向的速度
-vy=v*sin(psi)  # 沿y向的速度
-r=v/R=v/L*tan(delta_f)  # 角速度
+vX=v*cos(psi)  # 沿X向的速度
+vY=v*sin(psi)  # 沿Y向的速度
+r=v/R=v/L*tan(delta_f)  # 参考点（后轴中心）横摆角速度
 
 常量定义
 V: 车速  m/s
@@ -74,16 +75,16 @@ def step(
         tuple[float, float, float]: 返回一个时间步长后的车辆x、y坐标和横摆角
     """
     # 瞬时速度
-    vx = V*np.cos(psi)
-    vy = V*np.sin(psi)
+    vX = V*np.cos(psi)
+    vY = V*np.sin(psi)
     r = V/L * np.tan(DELTA_F)
 
     # 一个时间步长内的位移
-    dx = vx*DT
-    dy = vy*DT
+    dX = vX*DT
+    dY = vY*DT
     dpsi = r*DT
 
-    return x+dx, y+dy, psi+dpsi
+    return x+dX, y+dY, psi+dpsi
 
 def run(
     x0: float,
@@ -159,29 +160,29 @@ def plot_circle(
     y_ref = R - R * np.cos(phi)
 
     # 建图
-    fig, ax = plt.subplots(figsize=(8, 8))
-    ax.plot(x_ref, y_ref, "r--", lw=1.5, label="理论圆")
-    ax.plot(track[:, 0], track[:, 1], "b--", lw=1.0, label="track")
+    fig, axe = plt.subplots(figsize=(8, 8))
+    axe.plot(x_ref, y_ref, "r--", lw=1.5, label="理论圆")
+    axe.plot(track[:, 0], track[:, 1], "b--", lw=1.0, label="track")
 
     # 标注起点和圆心
-    ax.plot(0, 0, "ko", ms=6, label="起点/终点")
-    ax.plot(0, R, "k+", ms=10, label="圆心")
+    axe.plot(0, 0, "ko", ms=6, label="起点/终点")
+    axe.plot(0, R, "k+", ms=10, label="圆心")
 
     # 图中文本说明
     ratio = track[:, 1].max() / R
-    ax.text(0.03, 0.95,
+    axe.text(0.03, 0.95,
             f"R = {R:.2f} m\n"
             f"最大横向偏移 = {track[:, 0].max():.2f} m\n",
-            transform=ax.transAxes, va="top", fontsize=9,
+            transform=axe.transAxes, va="top", fontsize=9,
             bbox=dict(boxstyle="square", fc="w", lw=0.8),)
 
     # 格式
-    ax.set_aspect("equal")          # 等比例，否则圆被压扁
-    ax.set_xlabel("X 坐标 [m]")
-    ax.set_ylabel("Y 坐标 [m]")
-    ax.set_title("运动学单车模型：理论圆对比实际圆")
-    ax.grid(True, alpha=0.3)
-    ax.legend(loc="upper right", fontsize=8)
+    axe.set_aspect("equal")          # 等比例，否则圆被压扁
+    axe.set_xlabel("X 坐标 [m]")
+    axe.set_ylabel("Y 坐标 [m]")
+    axe.set_title("运动学单车模型：理论圆对比实际圆")
+    axe.grid(True, alpha=0.3)
+    axe.legend(loc="upper right", fontsize=8)
 
     # 保存文件
     out_path.parent.mkdir(parents=True, exist_ok=True)
