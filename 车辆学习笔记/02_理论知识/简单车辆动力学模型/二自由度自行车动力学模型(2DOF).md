@@ -20,7 +20,7 @@
 
 <img src="../../images/Pasted image 20261219113324.png">
 \
-<img src="../../Pasted image 20261219121202.png">
+<img src="../../images/Pasted image 20261219121202.png">
 ## 计算式
 定义
 
@@ -47,81 +47,110 @@
 
 ### 运动学分析
 车辆坐标系下
-<img src="../../Pasted image 20261219162816.png">
+<img src="../../images/Pasted image 20261219162816.png">
 研究瞬态，即 $\Delta t$ 很小，则有 $\Delta\theta$ 很小\
 则 $\cos\Delta\theta\approx1$，$\sin\Delta\theta\approx\theta$  ，忽略二阶微量\
+
 $$
 \Delta V_{OX}=\Delta v_x - v_y\Delta\theta
-$$\
+$$
+
 两边对时间求导即可得到加速度\
+
 $$
 a_{x}=\frac{dv_x}{dt}-v_y\frac{d\theta}{dt}=\dot{v_x}-v_yr
-$$\
+$$
+
 同理可得 $a_y=\dot{v_y}+v_xr$
 ### 动力学方程推导
 前轮横向速度\
+
 $$
 v_{yf}=v_y+ar
-$$\
+$$
+
 后轮横向速度\
+
 $$
 v_{yr}=v_y-br
-$$\
+$$
+
 前轮纵向速度\
+
 $$
 v_{xf}=v_x
-$$\
+$$
+
 后轮纵向速度\
+
 $$
 v_{xr}=v_x
-$$\
+$$
+
 前轮速度方向角\
+
 $$
 \xi=\arctan{\frac{v_{yf}}{v_{xf}}}=\frac{v_y+ar}{v_x}
-$$\
+$$
+
 在小转角场景下 $\arctan\theta\approx\theta$\
 因此\
+
 $$
 \xi=\frac{v_y+ar}{v_x}
-$$\
+$$
+
 则有前轮侧偏角\
+
 $$
 \begin{aligned}
 \alpha_f&=\delta_f-\xi \\
 &=\delta_f-\frac{v_y+ar}{v_x} \\
 &=\delta_f-\beta-\frac{ar}{v_x}
 \end{aligned}
-$$\
+$$
+
 后轮不转向，则\
+
 $$
 \begin{aligned}
 \alpha_r&=-\frac{v_{yr}}{v_{xr}} \\
 &=-\frac{v_y-br}{v_x} \\
 &=\frac{br}{v_x}-\beta
 \end{aligned}
-$$\
+$$
+
 轮胎侧向力\
+
 $$
 F_{yf}=C_f\alpha_f \\ F_{yr}=C_r\alpha_r
-$$\
+$$
+
 现在轮胎有对车辆的动力学方程\
+
 $$
 \sum F_y=F_{yf}\cos\delta_f+F_{yr} \\
 \sum M_Z=aF_{yf}\cos\delta_f-bF_{yr}
-$$\
+$$
+
 考虑到 $\delta_f$ 较小，故\
+
 $$
 \sum F_y=F_{yf}+F_{yr}=C_f\alpha_f+C_r\alpha_r \\
 \sum M_Z=aF_{yf}-bF_{yr}=aC_f\alpha_f-bC_r\alpha_r
-$$\
+$$
+
 注意这里 $C_f$和$C_r$ 是**一根轴上两条轮胎的侧偏刚度之和**。这里他们取正值\
 
 有\
+
 $$
 \sum F_y=ma_y=m(\dot{v_y}+v_xr) \\
 \sum M_Z=I_Z\dot{r}
-$$\
+$$
+
 详细分解\
+
 $$
 \begin{aligned}
 m(\dot{v_y}+v_xr)
@@ -129,7 +158,8 @@ m(\dot{v_y}+v_xr)
 m(\dot{v_y}+v_xr)
 &=C_f\delta_f-\beta(C_f+C_r)-\frac{r}{v_x}(aC_f-bC_r)
 \end{aligned}
-$$\
+$$
+
 $$
 \begin{aligned}
 I_Z\dot{r}
@@ -137,7 +167,8 @@ I_Z\dot{r}
 I_Z\dot{r}
 &=aC_f\delta_f-\beta(aC_f-bC_r)-\frac{r}{v_x}(a^2C_f+b^2C_r)
 \end{aligned}
-$$\
+$$
+
 该方程用汽车结构参数和使用参数反映了二自由度汽车模型做曲线运动的基本关系\
 此方程本身并未限定输入形式（阶跃或正弦），也不表明稳态还是瞬态。只是这一瞬间结构关系和使用参数之间的关系。\
 结构参数：m、$C_f$、$C_r$、a、b、$I_Z$\
@@ -146,6 +177,7 @@ $$\
 
 ## A/B矩阵（即状态矩阵A和控制矩阵B）
 对于动力学方程有如下结果\
+
 $$
 \begin{aligned}
 &m(\dot{v_y}+v_xr)
@@ -153,11 +185,13 @@ $$
 &I_Z\dot{r}
 =aC_f\delta_f-\beta(aC_f-bC_r)-\frac{r}{v_x}(a^2C_f+b^2C_r)
 \end{aligned}
-$$\
+$$
+
 有如下假设
 - 车辆纵向速度不变，即将其看作常量
 \
 最终的状态方程有如下形式\
+
 $$
 \begin{aligned}
 &\dot{x(t)}=Ax(t)+Bu(t) \\
@@ -173,8 +207,10 @@ r
 \end{bmatrix}
 +B\delta_f
 \end{aligned}
-$$\
+$$
+
 其中\
+
 $$
 \begin{aligned}
 & 状态矩阵\,\,\,\,A=
@@ -188,7 +224,8 @@ $$
 \frac{aC_f}{I_Z}
 \end{bmatrix}
 \end{aligned}
-$$\
+$$
+
 状态方程、状态矩阵、输入矩阵的作用
 - **状态方程：** 把二阶车辆动力学微分方程改写成一阶微分方程组。\
   可用于数值仿真、统一描述车辆动态、求稳态/瞬态响应、控制器设计、求传递函数
@@ -199,6 +236,7 @@ $$\
 ### 推导
 二自由度动力学模型（2DOF）有状态\[vy, r\]，有输入 $\delta_f$\
 对应有\
+
 $$
 \begin{aligned}
 & \alpha_f=\delta_f-\beta-\frac{ar}{v_x} \\
@@ -209,21 +247,27 @@ $$
 &I_Z\dot{r}
 =aC_f\delta_f-\beta(aC_f-bC_r)-\frac{r}{v_x}(a^2C_f+b^2C_r)
 \end{aligned}
-$$\
+$$
+
 状态方程可以拆分为如下两条式子\
+
 $$
 \begin{aligned}
 & \dot{\beta}=A_{11}\beta+A_{12}r+B_{11}\delta_f \\
 & \dot{r}=A_{21}\beta+A_{22}r+B_{21}\delta_f
 \end{aligned}
-$$\
+$$
+
 需要消去 $v_y$\
+
 $$
 v_y=\beta v_x \\
 \dot{v_y}=\dot{\beta}v_x
-$$\
+$$
+
 替换 $v_y$\
 看第一条动力学方程\
+
 $$
 \begin{aligned}
 &
@@ -237,8 +281,10 @@ mv_x\dot{\beta}=-(C_f+C_r)\beta-\frac{aC_f-bC_r+mv_x^2}{v_x}r+C_f\delta_f \\
 &
 \dot{\beta}=-\frac{C_f+C_r}{mv_x}\beta+(-1-\frac{aC_f-bC_r}{mv_x^2})r+\frac{C_f}{mv_x}\delta_f
 \end{aligned}
-$$\
+$$
+
 故\
+
 $$
 \begin{aligned}
 & A_{11}=-\frac{C_f+C_r}{mv_x} \\
@@ -248,11 +294,14 @@ $$
 $$
 
 看第二条动力学方程\
+
 $$
 I_Z\dot{r}
 =aC_f\delta_f-\beta(aC_f-bC_r)-\frac{r}{v_x}(a^2C_f+b^2C_r)
-$$\
+$$
+
 调整可得到\
+
 $$
 \begin{aligned}
 &
@@ -261,16 +310,20 @@ I_Z\dot{r}
 &
 \dot{r}=-\frac{aC_f-bC_r}{I_Z}\beta-\frac{a^2C_f+b^2C_r}{I_Zv_x}r+\frac{aC_f}{I_Z}\delta_f
 \end{aligned}
-$$\
+$$
+
 故\
+
 $$
 \begin{aligned}
 & A_{21}=-\frac{aC_f-bC_r}{I_Z} \\
 & A_{22}=-\frac{a^2C_f+b^2C_r}{I_Zv_x} \\
 & B_{21}=\frac{aC_f}{I_Z}
 \end{aligned}
-$$\
+$$
+
 至此得到状态为 \[$\beta$, r] 的状态矩阵和输入矩阵\
+
 $$
 \begin{aligned}
 &
@@ -289,6 +342,7 @@ B=
 $$
 
 若需要状态为 \[$v_y$, r] 的状态矩阵和输入矩阵，在推导式中将 $\beta$ 化为 $\frac{v_y}{v_x}$ 即可\
+
 $$
 \begin{aligned}
 &
