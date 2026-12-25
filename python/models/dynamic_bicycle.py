@@ -37,7 +37,7 @@ CFF = 2*CF  # 前轴侧偏刚度 N/rad
 CRR = 2*CR  # 后轴侧偏刚度 N/rad
 
 # 目标文件参数
-TARGET = "stepSteer_5kmh_sw30deg"
+TARGET = "stepSteer_20kmh_sw30deg"
 
 # csv文件参数
 ROOT = Path(__file__).resolve().parents[2]  # 项目根目录
@@ -270,7 +270,7 @@ def bias(
     carsim_data: DataFrame,
     model_data: DataFrame,
     start_time: float,
-):
+) -> None:
     """计算carsim和模型的横向速度、横摆角速度、横向加速度的稳态值，并计算稳态值的偏差
 
     稳态值的计算：在稳态时间后视为进入稳态，取这段时间之后的平均值
@@ -282,17 +282,96 @@ def bias(
         carsim_data (DataFrame): carsim的原始数据
         model_data (DataFrame): 模型数据
         start_time (float): 系统稳定后开始输入delta的时间，单位(s)
+
+    Returns:
+        None
     """
     # 计算后 25% 数据的开始索引
-    est_index = (
+    est_index = int((
         0.75*( carsim_data.shape[0] - start_time*100 )
-        +(start_time*100-1))
-    est_vy_carsim = carsim_data['vy'].iloc[est_index:-1].mean()
+        +(start_time*100-1)))
+
+    # 计算带有ay的模型数据
+    ay_model_data = get_ay(carsim_data, model_data)
+
+    # carsim数据的估计稳态平均值
+    est_vy_carsim = carsim_data['vy'][est_index:-1].mean()
+    est_r_carsim = carsim_data['r'][est_index:-1].mean()
+    est_ay_carsim = carsim_data['ay'][est_index:-1].mean()
+    # 模型数据的估计稳态平均值
+    est_vy_model = model_data['vy'][est_index:-1].mean()
+    est_r_model = model_data['r'][est_index:-1].mean()
+    est_ay_model = ay_model_data['ay'][est_index:-1].mean()
+
+    def get_steady_point(
+        data: DataFrame, target: str, est_mean: float) -> int:
+        """获取稳态起始时间点
+
+        稳态起始时间：最后一个超出误差带的时刻之后的下一个时刻，这一刻开始，到数据结束，所有
+            点都在误差带内
+
+        Args:
+            data (DataFrame): 待处理数据，应包含t字段和目标字段
+            target (str): 目标
+            est_mean (float): 估计稳态值
+
+        Returns:
+            int: 稳态时间的索引
+        """
+        for i in range(data.shape[0]):
+            if abs(data[target][data.shape[0]-1-i] - est_mean)/ est_mean >= 0.02:
+                return data.shape[0]-i
+        raise ValueError("can't get steady point")
+
+    # carsim、模型数据没有较大扰动，因此可以从后往前找稳态时间点
+    # carsim
+    steady_index_vy_carsim = get_steady_point(carsim_data, 'vy', est_vy_carsim)
+    steady_index_r_carsim = get_steady_point(carsim_data, 'r', est_r_carsim)
+    steady_index_ay_carsim = get_steady_point(carsim_data, 'ay', est_ay_carsim)
+    # model
+    steady_index_vy_model = get_steady_point(model_data, 'vy', est_vy_model)
+    steady_index_r_model = get_steady_point(model_data, 'r', est_r_model)
+    steady_index_ay_model = get_steady_point(ay_model_data, 'ay', est_ay_model)
+    # 计算最大时间，后续使用同一段窗口
+    steady_index = max(
+        [steady_index_vy_carsim, steady_index_r_carsim, steady_index_ay_carsim,
+         steady_index_vy_model, steady_index_r_model, steady_index_ay_model]
+    )
+
+    def steady(data: DataFrame, target: str, index: int) -> float:
+        """计算稳态值
+
+        Args:
+            data (DataFrame): 待处理数据
+            target (str): 目标
+            index (int): 目标索引
+        """
+        return data[target][index:-1].mean()
+
+    # 计算稳态值
+    # carsim
+    steady_vy_carsim = steady(carsim_data, "vy", steady_index)
+    steady_r_carsim = steady(carsim_data, "r", steady_index)
+    steady_ay_carsim = steady(carsim_data, "ay", steady_index)
+    #
+    steady_vy_model = steady(model_data, 'vy', steady_index)
+    steady_r_model = steady(model_data, 'r', steady_index)
+    steady_ay_model = steady(ay_model_data, 'ay', steady_index)
+
+    # 计算稳态偏差
+    bias_vy = (steady_vy_model - steady_vy_carsim) / steady_vy_carsim
+    bias_r = (steady_r_model - steady_r_carsim) / steady_r_carsim
+    bias_ay = (steady_ay_model - steady_ay_carsim) / steady_ay_carsim
+
+    print(f"bias_vy = {bias_vy * 100:.3f} %\n"
+          f"bias_r = {bias_r * 100:.3f} %\n"
+          f"bias_ay = {bias_ay * 100:.3f} %")
 
 def main():
     carsim_data = read_data(CSV_PATH)
     model_data = run(carsim_data, 1000)
     plot_maker(carsim_data, model_data)
+    bias(carsim_data, model_data, 5)
 
 if __name__ == "__main__":
     main()
