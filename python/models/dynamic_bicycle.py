@@ -36,8 +36,8 @@ CR = 54522.19  # 后轮侧偏刚度 N/rad
 CFF = 2*CF  # 前轴侧偏刚度 N/rad
 CRR = 2*CR  # 后轴侧偏刚度 N/rad
 
-# 目标文件参数
-TARGET = "stepSteer_20kmh_sw30deg"
+# 目标文件相关参数
+TARGET = "stepSteer_20kmh_sw30deg"  # 目标文件名
 
 # csv文件参数
 ROOT = Path(__file__).resolve().parents[2]  # 项目根目录
@@ -183,35 +183,59 @@ def run(data: DataFrame, n_steps: int) -> DataFrame:
     x = pd.DataFrame(x, columns=['t', 'vy', 'r'])
     return x
 
-def plot_maker(carsim_data: DataFrame, model_data: DataFrame):
+def plot_maker(
+    carsim_data: DataFrame,
+    model_data: DataFrame,
+    steady_time: float
+):
     """作图，函数图。vy(t)、r(t)、ay(t)
 
     Args:
         carsim_data (DataFrame): carsim仿真数据
         model_data (DataFrame): 模型数据
+        steady_time (float): 稳态开始时间。是多个系统选择的
     """
     fig, axes = plt.subplots(nrows=3, ncols=1, figsize=(10, 10), sharex=True)
     # 提取横轴数据
     t = carsim_data['t']
+
+    # 加入表示稳态开始时间的竖直虚线
+    if steady_time is not None:
+        for ax in axes:
+            ax.axvline(
+                steady_time,
+                color="red",
+                linestyle=":",
+                linewidth=1,
+                label="稳态起点",
+                alpha=0.8
+            )
+
     axes[0].xaxis.set_major_locator(MultipleLocator(1))
     # 图一，vy(t)
-    axes[0].plot(t, carsim_data['vy'], label="carsim")
-    axes[0].plot(t, model_data['vy'], linestyle='--', label="model")
+    axes[0].plot(t, carsim_data['vy'], linewidth=1, label="carsim")
+    axes[0].plot(
+        t, model_data['vy'], linestyle='--', linewidth=1, label="model"
+    )
     axes[0].set_ylabel("横向速度vy/[m/s]")
     axes[0].legend()
     axes[0].grid(True, alpha=0.3)
 
     # 图二，r(t)
-    axes[1].plot(t, carsim_data['r'], label="carsim")
-    axes[1].plot(t, model_data['r'], linestyle='--', label="model")
+    axes[1].plot(t, carsim_data['r'], linewidth=1, label="carsim")
+    axes[1].plot(
+        t, model_data['r'], linestyle='--', linewidth=1, label="model"
+    )
     axes[1].set_ylabel("横摆角速度r/[rad/s]")
     axes[1].legend()
     axes[1].grid(True, alpha=0.3)
 
     # 图三，ay(t)
-    axes[2].plot(t, carsim_data['ay'], label="carsim")
+    axes[2].plot(t, carsim_data['ay'], linewidth=1, label="carsim")
     model_ay2 = get_ay(carsim_data, model_data)  # 计算模型横向加速度
-    axes[2].plot(t, model_ay2['ay'], linestyle='--', label="model")
+    axes[2].plot(
+        t, model_ay2['ay'], linestyle='--', linewidth=1, label="model"
+    )
     axes[2].set_xlabel("时间t/[s]")
     axes[2].set_ylabel("横向加速度ay/[m/s^2]")
     axes[2].legend()
@@ -270,7 +294,7 @@ def bias(
     carsim_data: DataFrame,
     model_data: DataFrame,
     start_time: float,
-) -> None:
+) -> float:
     """计算carsim和模型的横向速度、横摆角速度、横向加速度的稳态值，并计算稳态值的偏差
 
     稳态值的计算：在稳态时间后视为进入稳态，取这段时间之后的平均值
@@ -318,7 +342,7 @@ def bias(
         Returns:
             int: 稳态时间的索引
         """
-        for i in range(data.shape[0]):
+        for i in range(0, data.shape[0]-int(start_time*100)):
             if abs(data[target][data.shape[0]-1-i] - est_mean)/ est_mean >= 0.02:
                 return data.shape[0]-i
         raise ValueError("can't get steady point")
@@ -332,7 +356,7 @@ def bias(
     steady_index_vy_model = get_steady_point(model_data, 'vy', est_vy_model)
     steady_index_r_model = get_steady_point(model_data, 'r', est_r_model)
     steady_index_ay_model = get_steady_point(ay_model_data, 'ay', est_ay_model)
-    # 计算最大时间，后续使用同一段窗口
+    # 选取稳态开始时间索引的最大值，后续使用同一段窗口
     steady_index = max(
         [steady_index_vy_carsim, steady_index_r_carsim, steady_index_ay_carsim,
          steady_index_vy_model, steady_index_r_model, steady_index_ay_model]
@@ -346,7 +370,7 @@ def bias(
             target (str): 目标
             index (int): 目标索引
         """
-        return data[target][index:-1].mean()
+        return data[target][index:].mean()
 
     # 计算稳态值
     # carsim
@@ -363,15 +387,24 @@ def bias(
     bias_r = (steady_r_model - steady_r_carsim) / steady_r_carsim
     bias_ay = (steady_ay_model - steady_ay_carsim) / steady_ay_carsim
 
-    print(f"bias_vy = {bias_vy * 100:.3f} %\n"
+    # 输出分析结果，后续考虑改为日志输出
+    print(f"carsim vy 稳态起点: {steady_index_vy_carsim / 100.0} s\n"
+          f"carsim r 稳态起点: {steady_index_r_carsim / 100.0} s\n"
+          f"carsim ay 稳态起点: {steady_index_ay_carsim / 100.0} s\n"
+          f"model vy 稳态起点: {steady_index_vy_model / 100.0} s\n"
+          f"model r 稳态起点: {steady_index_r_model / 100.0} s\n"
+          f"model ay 稳态起点: {steady_index_ay_model / 100.0} s\n"
+          f"选取稳态起点: {steady_index / 100.0} s\n"
+          f"bias_vy = {bias_vy * 100:.3f} %\n"
           f"bias_r = {bias_r * 100:.3f} %\n"
           f"bias_ay = {bias_ay * 100:.3f} %")
+    return steady_index / 100.0
 
 def main():
     carsim_data = read_data(CSV_PATH)
     model_data = run(carsim_data, 1000)
-    plot_maker(carsim_data, model_data)
-    bias(carsim_data, model_data, 5)
+    steady_time = bias(carsim_data, model_data, 5)
+    plot_maker(carsim_data, model_data, steady_time)
 
 if __name__ == "__main__":
     main()
