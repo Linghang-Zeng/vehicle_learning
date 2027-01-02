@@ -6,10 +6,6 @@ pandas>=2.2.0
 numpy>=1.26.0
 matplotlib>=3.8.0
 
-# 进阶
-#scipy>=1.11.0
-
-# MPC
-#cvxpy>=1.4.0
-#osqp>=0.6.0
-
+# PDF 文档读取（python/tools/pdf_text.py 用；没有它也能跑，会自动回退标准库实现）
+# 主要是给ai读取carsim帮助文档用的
+pypdf>=7.0.0
