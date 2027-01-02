@@ -1,19 +1,3 @@
-"""二自由度动力学模型
-
-给定状态矩阵和输入矩阵，计算车辆在随时间变化的转向输入delta_f下，
-侧向速度v_y和横摆角速度r随时间的变化规律
-
-即研究输入为delta_f(t)时，输出[v_y(t); r(t)]的变化规律
-
-状态矩阵参数：整车质量、轮胎侧偏刚度、整车绕z轴转动惯量、纵向速度、前后轴到整车质心距离
-输入参数：delta_f(t)
-
-这是一个开环仿真，转向输入由carsim分析后csv数据提供，模型根据输入计算响应。
-不包含驾驶员、控制器或路径跟踪，也不调用carsim。最终把模型输出与carsim分析后csv数据进行对比，
-验证模型良好度
-
-"""
-
 from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
@@ -22,51 +6,232 @@ from pandas import DataFrame
 from pandas.io.parsers import TextFileReader
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator
+from dataclasses import dataclass
+
 
 # 车型'D-Class, Sedan'的参数
-M_TL = 1613.1  # 整车质量 kg
+M_TL = 1613.1         # 整车质量 kg
 IZZ_TL = 2966.532259  # 整车绕z轴转动惯量 kgm^2
-L = 2.866  # 轴距 m
-A = 1.13673  # 前轴到整车质心轴距 m
-B = L - A  # 后轴到整车质心轴距 m
+L = 2.866             # 轴距 m
+A = 1.13673           # 前轴到整车质心轴距 m
+B = L - A             # 后轴到整车质心轴距 m
 
 # 轮胎'Touring Tires' / '215/55 R17'的参数
 CF = 80541.49  # 前轮侧偏刚度 N/rad
 CR = 54522.19  # 后轮侧偏刚度 N/rad
-CFF = 2*CF  # 前轴侧偏刚度 N/rad
-CRR = 2*CR  # 后轴侧偏刚度 N/rad
+CFF = 2*CF     # 前轴侧偏刚度 N/rad
+CRR = 2*CR     # 后轴侧偏刚度 N/rad
 
 # 目标文件相关参数
 TARGET = "stepSteer_20kmh_sw30deg"  # 目标文件名
 
 # csv文件参数
 ROOT = Path(__file__).resolve().parents[2]  # 项目根目录
-CSV_NAME = TARGET + ".csv"  # 待分析文件
+CSV_NAME = TARGET + ".csv"                  # 待分析文件
 CSV_PATH = ROOT / "data" / "si" / CSV_NAME  # 文件绝对地址
 
 # 图像文件参数
 FIG_NAME = TARGET + ".png"
 FIG_PATH = ROOT / "python" / "models" / "figures" / FIG_NAME
 
+# MATLAB 全时程对比用的逐点结果
+EXPORT_PATH = ROOT / "matlab" / "03_验证" / "py_2dof_20kmh.csv"
+
 # 给matplotlib加中文字体，优先使用微软雅黑
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False    # 负号别变成方块
 
-# 计算参数
-DT = None  # 积分步长
 
-def read_data(path: Path) -> TextFileReader | DataFrame:
-    """读取csv文件数据，转为DataFrame类型
+@dataclass(frozen=True)
+class VehicleParams:
+    """车辆属性类。保存车辆基础参数
 
-    Args:
-        path (Path): 目标文件地址
-
-    Returns:
-        pd.DataFrame: csv文件数据
+    参数一旦定义就不可修改
     """
-    print(f"csv path<{path}>")
-    data = pd.read_csv(path)
-    return data
+    m: float=M_TL       # 整车质量 kg
+    Iz: float=IZZ_TL    # 整车质心绕 z 轴转动惯量 kg/m^2
+    a: float=A          # 前轴中心到质心距离 m
+    b: float=B          # 后轴中心到质心距离 m
+    cf_axle: float=CFF  # 前轴侧偏刚度 N/rad
+    cr_axle: float=CRR  # 后轴侧偏刚度 N/rad
+
+class DynamicBicycleModel:
+    """二自由度动力学模型
+
+    get_matrix: 计算AB矩阵。
+    step: 推算下一步状态。
+    run: 推算 N 步后状态。
+    get_ay: 算出模型ay数据。
+    """
+    def __init__(self, params, data):
+        self.params = params
+        self.data = data
+
+    def get_matrix(self, vx: float):
+        """计算当前状态下的AB矩阵
+
+        Args:
+            vx (float): 车辆纵向速度。
+
+        Returns:
+            tuple[NDArray[np.float64], NDArray[np.float64]]: AB矩阵
+        """
+        a11 = (
+            -(
+                self.params.cf_axle + self.params.cr_axle
+            )
+               / (self.params.m * vx))
+        a12 = (
+            -vx -
+            (
+                self.params.a * self.params.cf_axle
+                - self.params.b * self.params.cr_axle
+            )
+            / (self.params.m * vx)
+        )
+        a21 = (
+            -(
+                self.params.a * self.params.cf_axle
+                - self.params.b * self.params.cr_axle
+              )
+            / (self.params.Iz * vx)
+        )
+        a22 = (
+            -(
+                self.params.a ** 2 * self.params.cf_axle
+                + self.params.b ** 2 * self.params.cr_axle
+            )
+            / (self.params.Iz * vx)
+        )
+
+        b11 = self.params.cf_axle / self.params.m
+        b21 = (
+            self.params.a * self.params.cf_axle
+            / self.params.Iz
+        )
+
+        return (
+            np.array([[a11, a12], [a21, a22]], dtype=np.float64),
+            np.array([b11, b21], dtype=np.float64)
+        )
+
+    def step(
+        self,
+        x: NDArray[np.float64],
+        vx: float,
+        delta: float,
+        dt: float
+    ) -> NDArray[np.float64]:
+        """根据当前状态计算下一步的状态量。
+
+        计算式：dot_x = A @ x + B * delta。
+
+        Args:
+            x (tuple[NDArray[np.float64, NDArray[np.float64]]]): 当前状态量
+                [vy, r]。
+            vx (float): 纵向速度。
+            delta (float): 当前车辆前轮转角。
+            dt (float): 时间步长。
+
+        Returns:
+            tuple[NDArray[np.float64], NDArray[np.float64]]: 下一状态量
+        """
+        matrix_a, matrix_b = self.get_matrix(vx)
+        dot_x = matrix_a @ x + matrix_b * delta
+        return x + dot_x * dt
+
+    def run(
+        self,
+        n_steps: int | None=None
+    ) -> DataFrame:
+        """计算由初始状态 N 后的状态
+
+        输出数据行数：n_steps + 1
+
+        Args:
+            n_steps (int): 积分次数。默认None表示取整个区间数据计算
+
+        Returns:
+            DataFrame: 获取模型数据
+        """
+        if n_steps is None:
+            """表示没有填写执行步数。此时计算所有数据"""
+            n_steps = self.data.shape[0] - 1
+
+        if n_steps >= self.data.shape[0]:
+            raise ValueError(f"n_steps={n_steps}， 超出数据长度：{self.data.shape[0]}")
+
+        if n_steps <= 0:
+            raise ValueError(f"n_steps={n_steps}，错误的执行步数，应大于等于1")
+
+        # 计算时间步长
+        dt = compute_dt(self.data)
+
+        # 定义状态量及输入存储表
+        T_COL, VY_COL, R_COL = 0, 1, 2
+        x = np.zeros((n_steps + 1, 3))
+        x[0] = (
+            self.data['t'].iloc[0],
+            self.data['vy'].iloc[0],
+            self.data['r'].iloc[0]
+        )
+        # 积分
+        for i in range(0, n_steps):
+            # 当前的状态量
+            state = np.array([x[i][VY_COL], x[i][R_COL]])
+            # 计算下一步的车辆状态量[vy, r]
+            x[i + 1][T_COL] = self.data['t'].iloc[i + 1]
+            x[i + 1][VY_COL], x[i + 1][R_COL] = (
+                self.step(
+                    state, self.data['vx'].iloc[i], self.data['delta'].iloc[i], dt
+                )
+            )
+
+        x = pd.DataFrame(x, columns=['t', 'vy', 'r'])
+        return x
+
+    def get_ay(
+        self,
+        carsim_data: DataFrame,
+        model_data: DataFrame,
+    ):
+        """计算模型横向加速度
+
+        计算式：
+            ay = dot_vy + vx * r
+        根据车辆状态方程
+            dot_vy = A11*vy + A12*r + B11*delta
+        将ay带入状态方程得到
+            ay = A11*vy + (A12 + vx)*r + B11*delta
+
+        需要提供每一时刻的横向速度微分、纵向加速度、横摆角速度
+
+        Args:
+            carsim_data (DataFram): carsim数据，这里提供纵向速度、前轮转角
+            model_data (DataFrame): 模型数据，这里提供横向速度、横摆角速度
+
+        Returns:
+            DataFrame: 模型横向加速度数据
+        """
+        n = model_data.shape[0]
+        ay = np.zeros([n, 2])
+        T_COL, AY_COL = 0, 1
+
+        for i in range(0, n):
+            # 计算AB矩阵
+            matrix_a, matrix_b = self.get_matrix(carsim_data['vx'].iloc[i])
+
+            ay[i][T_COL] = model_data['t'].iloc[i]
+            ay[i][AY_COL] = (
+                matrix_a[0][0] * model_data['vy'].iloc[i]
+                +(matrix_a[0][1] + carsim_data['vx'].iloc[i])
+                * model_data['r'].iloc[i]
+                + matrix_b[0] * carsim_data['delta'].iloc[i]
+            )
+
+        ay = pd.DataFrame(ay, columns=['t', 'ay'])
+        return ay
+
 
 def compute_dt(data: DataFrame) -> float:
     """计算时间步长
@@ -82,108 +247,21 @@ def compute_dt(data: DataFrame) -> float:
     else:
         raise ValueError(f"数据不足，csv文件内数据量{data.shape[0]}")
 
-def get_matrix(
-    v: float,
-    m: float=M_TL,
-    iz: float=IZZ_TL,
-    a: float=A,
-    b: float=B,
-    cf: float=CFF,
-    cr: float=CRR,
-) -> tuple[np.ndarray, np.ndarray]:
-    """根据车辆参数计算状态矩阵和输入矩阵
+def read_data(path: Path) -> TextFileReader | DataFrame:
+    """读取csv文件数据，转为DataFrame类型
 
     Args:
-        m (float): 整车质量
-        iz (float): 整车绕z轴转动惯量
-        a (float): 前轴到整车质量中心轴距
-        b (float): 后轴到整车质量中心轴距
-        cf (float): 前轴总侧偏刚度
-        cr (float): 后轴总侧偏刚度
-        v (float): 车辆纵向速度
+        path (Path): 目标文件地址
 
     Returns:
-        tuple(np.array, np.array): A、B矩阵
+        pd.DataFrame: csv文件数据
     """
-    a11 = -(cf+cr)/(m * v)
-    a12 = -v - (a*cf - b*cr)/(m * v)
-    a21 = -(a*cf - b*cr)/(iz * v)
-    a22 = -(a**2*cf + b**2*cr)/(iz * v)
-
-    b11 = cf/m
-    b21 = a*cf/iz
-    return (
-        np.array([[a11, a12], [a21, a22]], dtype=np.float64),
-        np.array([b11, b21], dtype=np.float64)
-    )
-
-def step(
-    x: NDArray[np.float64],
-    delta: float,
-    matrix_a: NDArray[np.float64],
-    matrix_b: NDArray[np.float64],
-    dt: float
-) -> NDArray[np.float64]:
-    """根据当前状态，计算出下一刻状态
-
-    Args:
-        x (NDArray[np.float64]): 当前车辆状态量[vy, r]
-        delta (float): 当前车辆前轮转角
-        matrix_a (NDArray[np.float64]): 状态矩阵A
-        matrix_b (NDArray[np.float64]): 输入矩阵B
-        dt (float): 时间步长
-
-    Returns:
-        NDArray[np.float64]: 返回下一刻的横向速度和横摆角速度
-    """
-    assert matrix_a.shape == (2, 2), f"A 应为 (2, 2)，实际{matrix_a.shape}"
-    assert matrix_b.shape == (2, ), f"B 应为 (2, )，实际{matrix_b.shape}"
-    assert x.shape == (2, ), f"x 应为 (2, )，实际{x.shape}"
-    assert dt is not None, f"DT 值为{dt}，没有合理积分步长"
-
-    dot = matrix_a @ x + matrix_b * delta
-
-    return x + dot * dt
-
-def run(data: DataFrame, n_steps: int) -> DataFrame:
-    """逐步积分，根据初始状态和输入数据，推算出 N 步后的状态
-
-    Args:
-        data (DataFrame): carsim的csv数据，
-            从中获取时间步长、纵向速度、输入delta和初始状态量
-        n_steps (int): 需要积分计算的次数，即看n_steps步后的状态
-
-    Returns:
-        DataFrame: n_steps步后的车辆状态量
-    """
-    if n_steps >= data.shape[0]:
-        raise ValueError(f"n_steps={n_steps}， 超出数据长度：{data.shape[0]}")
-
-    # 计算时间步长
-    dt = compute_dt(data)
-
-    # 定义状态量及输入存储表
-    T_COL, VY_COL, R_COL = 0, 1, 2
-    x = np.zeros((n_steps+1, 3))
-    x[0] = data['t'].iloc[0], data['vy'].iloc[0], data['r'].iloc[0]
-    # 积分
-    for i in range(0, n_steps):
-        # 当前的状态量
-        state = np.array([x[i][VY_COL], x[i][R_COL]])
-        # 计算当前的AB矩阵
-        matrix_a, matrix_b = get_matrix(
-            data['vx'][i], M_TL, IZZ_TL, A, B, CFF, CRR
-        )
-        # 计算下一步的车辆状态量[vy, r]
-        x[i+1][T_COL] = data['t'][i+1]
-        x[i+1][VY_COL], x[i+1][R_COL] = (
-            step(state, data['delta'].iloc[i], matrix_a, matrix_b, dt)
-        )
-
-    x = pd.DataFrame(x, columns=['t', 'vy', 'r'])
-    return x
+    print(f"csv path<{path}>")
+    data = pd.read_csv(path)
+    return data
 
 def plot_maker(
+    ay_data: DataFrame,
     carsim_data: DataFrame,
     model_data: DataFrame,
     steady_time: float
@@ -191,6 +269,7 @@ def plot_maker(
     """作图，函数图。vy(t)、r(t)、ay(t)
 
     Args:
+        ay_data (DataFrame): 模型ay数据
         carsim_data (DataFrame): carsim仿真数据
         model_data (DataFrame): 模型数据
         steady_time (float): 稳态开始时间。是多个系统选择的
@@ -232,9 +311,8 @@ def plot_maker(
 
     # 图三，ay(t)
     axes[2].plot(t, carsim_data['ay'], linewidth=1, label="carsim")
-    model_ay2 = get_ay(carsim_data, model_data)  # 计算模型横向加速度
     axes[2].plot(
-        t, model_ay2['ay'], linestyle='--', linewidth=1, label="model"
+        t, ay_data['ay'], linestyle='--', linewidth=1, label="model"
     )
     axes[2].set_xlabel("时间t/[s]")
     axes[2].set_ylabel("横向加速度ay/[m/s^2]")
@@ -248,49 +326,8 @@ def plot_maker(
     plt.close(fig)
     print(f"图像已保存，位置<{FIG_PATH}>")
 
-def get_ay(
-    carsim_data: DataFrame,
-    model_data: DataFrame,
-):
-    """计算模型横向加速度
-
-    计算式：
-        ay = dot_vy + vx * r
-    根据车辆状态方程
-        dot_vy = A11*vy + A12*r + B11*delta
-    将ay带入状态方程得到
-        ay = A11*vy + (A12 + vx)*r + B11*delta
-
-    需要提供每一时刻的横向速度微分、纵向加速度、横摆角速度
-
-    Args:
-        carsim_data (DataFram): carsim数据，这里提供纵向速度、前轮转角
-        model_data (DataFrame): 模型数据，这里提供横向速度、横摆角速度
-
-    Returns:
-        DataFrame: 模型横向加速度
-    """
-    n = model_data.shape[0]
-    ay = np.zeros([n, 2])
-    T_COL, AY_COL = 0, 1
-
-    for i in range(0, n):
-        # 计算AB矩阵
-        matrix_a, matrix_b = get_matrix(
-            carsim_data['vx'][i], M_TL, IZZ_TL, A, B, CFF, CRR
-        )
-
-        ay[i][T_COL] = model_data['t'].iloc[i]
-        ay[i][AY_COL] = (
-            matrix_a[0][0]*model_data['vy'].iloc[i] +
-            (matrix_a[0][1]+carsim_data['vx'].iloc[i])*model_data['r'].iloc[i] +
-            matrix_b[0] * carsim_data['delta'].iloc[i]
-        )
-
-    ay = pd.DataFrame(ay, columns=['t', 'ay'])
-    return ay
-
 def bias(
+    ay_data: DataFrame,
     carsim_data: DataFrame,
     model_data: DataFrame,
     start_time: float,
@@ -303,20 +340,19 @@ def bias(
         随后用这个估计稳态值计算 2% 的误差带。
 
     Args:
+        ay_data (DataFrame): 模型ay数据
         carsim_data (DataFrame): carsim的原始数据
         model_data (DataFrame): 模型数据
         start_time (float): 系统稳定后开始输入delta的时间，单位(s)
 
     Returns:
-        None
+        float: 稳态开始时间
     """
     # 计算后 25% 数据的开始索引
+    n_times = 1.0 / compute_dt(carsim_data)
     est_index = int((
-        0.75*( carsim_data.shape[0] - start_time*100 )
-        +(start_time*100-1)))
-
-    # 计算带有ay的模型数据
-    ay_model_data = get_ay(carsim_data, model_data)
+        0.75*( carsim_data.shape[0] - start_time*n_times )
+        +(start_time*n_times-1)))
 
     # carsim数据的估计稳态平均值
     est_vy_carsim = carsim_data['vy'][est_index:-1].mean()
@@ -325,7 +361,7 @@ def bias(
     # 模型数据的估计稳态平均值
     est_vy_model = model_data['vy'][est_index:-1].mean()
     est_r_model = model_data['r'][est_index:-1].mean()
-    est_ay_model = ay_model_data['ay'][est_index:-1].mean()
+    est_ay_model = ay_data['ay'][est_index:-1].mean()
 
     def get_steady_point(
         data: DataFrame, target: str, est_mean: float) -> int:
@@ -342,8 +378,9 @@ def bias(
         Returns:
             int: 稳态时间的索引
         """
-        for i in range(0, data.shape[0]-int(start_time*100)):
-            if abs(data[target][data.shape[0]-1-i] - est_mean)/ est_mean >= 0.02:
+        for i in range(0, data.shape[0]-int(start_time*n_times)):
+            if (abs(data[target].iloc[data.shape[0]-1-i] - est_mean)
+                > 0.02 * abs(est_mean)):
                 return data.shape[0]-i
         raise ValueError("can't get steady point")
 
@@ -355,7 +392,7 @@ def bias(
     # model
     steady_index_vy_model = get_steady_point(model_data, 'vy', est_vy_model)
     steady_index_r_model = get_steady_point(model_data, 'r', est_r_model)
-    steady_index_ay_model = get_steady_point(ay_model_data, 'ay', est_ay_model)
+    steady_index_ay_model = get_steady_point(ay_data, 'ay', est_ay_model)
     # 选取稳态开始时间索引的最大值，后续使用同一段窗口
     steady_index = max(
         [steady_index_vy_carsim, steady_index_r_carsim, steady_index_ay_carsim,
@@ -370,7 +407,7 @@ def bias(
             target (str): 目标
             index (int): 目标索引
         """
-        return data[target][index:].mean()
+        return data[target].iloc[index:].mean()
 
     # 计算稳态值
     # carsim
@@ -380,7 +417,7 @@ def bias(
     #
     steady_vy_model = steady(model_data, 'vy', steady_index)
     steady_r_model = steady(model_data, 'r', steady_index)
-    steady_ay_model = steady(ay_model_data, 'ay', steady_index)
+    steady_ay_model = steady(ay_data, 'ay', steady_index)
 
     # 计算稳态偏差
     bias_vy = (steady_vy_model - steady_vy_carsim) / steady_vy_carsim
@@ -388,23 +425,85 @@ def bias(
     bias_ay = (steady_ay_model - steady_ay_carsim) / steady_ay_carsim
 
     # 输出分析结果，后续考虑改为日志输出
-    print(f"carsim vy 稳态起点: {steady_index_vy_carsim / 100.0} s\n"
-          f"carsim r 稳态起点: {steady_index_r_carsim / 100.0} s\n"
-          f"carsim ay 稳态起点: {steady_index_ay_carsim / 100.0} s\n"
-          f"model vy 稳态起点: {steady_index_vy_model / 100.0} s\n"
-          f"model r 稳态起点: {steady_index_r_model / 100.0} s\n"
-          f"model ay 稳态起点: {steady_index_ay_model / 100.0} s\n"
-          f"选取稳态起点: {steady_index / 100.0} s\n"
+    print(f"<稳态时间>\n"
+          f"carsim vy 稳态起点: {steady_index_vy_carsim / n_times} s\n"
+          f"carsim r 稳态起点: {steady_index_r_carsim / n_times} s\n"
+          f"carsim ay 稳态起点: {steady_index_ay_carsim / n_times} s\n"
+          f"model vy 稳态起点: {steady_index_vy_model / n_times} s\n"
+          f"model r 稳态起点: {steady_index_r_model / n_times} s\n"
+          f"model ay 稳态起点: {steady_index_ay_model / n_times} s\n"
+          f"选取稳态时间起点: {steady_index / n_times} s\n"
+          f"<稳态值>\n"
+          f"carsim vy steady: {steady_vy_carsim:.6f} m/s\n"
+          f"carsim r steady: {steady_r_carsim:.6f} rad/s\n"
+          f"carsim ay steady: {steady_ay_carsim:.6f} m/s^2\n"
+          f"model vy steady: {steady_vy_model:.6f} m/s\n"
+          f"model r steady: {steady_r_model:.6f} rad/s\n"
+          f"model ay steady: {steady_ay_model:.6f} m/s^2\n"
+          f"<仿真与模型偏差>\n"
           f"bias_vy = {bias_vy * 100:.3f} %\n"
           f"bias_r = {bias_r * 100:.3f} %\n"
           f"bias_ay = {bias_ay * 100:.3f} %")
-    return steady_index / 100.0
+    return steady_index / n_times
+
+def export_model_results(
+    model_data: DataFrame,
+    ay_data: DataFrame,
+    path: Path
+) -> None:
+    """导出 MATLAB 全时程对比使用的 Python 逐点结果。
+
+    实际就是把之前求得的 vy、r、ay 存储到包含时间的 csv 中了，便于和carsim的csv与Simulink
+    的csv对比。
+
+    Args:
+        model_data (DataFrame): 模型状态数据，含 t、vy、r。
+        ay_data (DataFrame): 模型横向加速度数据，含 t、ay。
+        path (Path): 输出 CSV 路径。
+    """
+    if not (
+        len(model_data) == len(ay_data)
+        and np.allclose(model_data["t"].to_numpy(), ay_data["t"].to_numpy())
+    ):
+        raise ValueError("model_data 与 ay_data 长度或时间轴不一致")
+
+    result = pd.DataFrame({
+        "t": model_data["t"].to_numpy(),
+        "vy_py": model_data["vy"].to_numpy(),
+        "r_py": model_data["r"].to_numpy(),
+        "ay_py": ay_data["ay"].to_numpy(),
+    })
+    path.parent.mkdir(parents=True, exist_ok=True)
+    result.to_csv(path, index=False, float_format="%.15g")
+    print(f"Python 逐点结果已保存，位置<{path}>，行数={len(result)}")
 
 def main():
+    params = VehicleParams()
     carsim_data = read_data(CSV_PATH)
-    model_data = run(carsim_data, 1000)
-    steady_time = bias(carsim_data, model_data, 5)
-    plot_maker(carsim_data, model_data, steady_time)
+
+    model = DynamicBicycleModel(params, carsim_data)
+    model_data = model.run()
+
+    model_ay = model.get_ay(carsim_data, model_data)
+    export_model_results(model_data, model_ay, EXPORT_PATH)
+
+    steady_time = bias(model_ay, carsim_data, model_data, 5)
+
+    plot_maker(model_ay, carsim_data, model_data, steady_time)
+
+    # print("\n<AB矩阵测试>")
+    # matrix = model.get_matrix(20/3.6)
+    # print(f"A=\n{matrix[0]}\n"
+    #       f"\n"
+    #       f"B=\n{matrix[1]}")
+    # # 求解AB矩阵的特征值和特征向量
+    # values_a, vectors_a = np.linalg.eig(matrix[0])
+    # print(f"A特征值:\n{values_a}\n"
+    #       f"A特征向量:\n{vectors_a}\n")
+    #
+    # print(f"<测试数据>\n"
+    #       f"{model_data['vy'].iloc[900:912]}\n")
+    pass
 
 if __name__ == "__main__":
     main()
